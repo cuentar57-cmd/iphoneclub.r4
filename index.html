@@ -459,6 +459,13 @@
     .product-content .price-panel{margin-top:auto}
     .product-specs{margin-bottom:10px}
     @media(max-width:600px){.variant-button{font-size:10px;padding:6px 5px;gap:4px}.variant-label{font-size:10px}}
+    .color-gallery{display:flex;align-items:center;justify-content:center;width:100%;height:100%;padding:32px 8px 8px;gap:2px}
+    .gallery-phone{position:relative;flex:1 1 0;min-width:0;height:100%;max-width:100%;display:flex;align-items:center;justify-content:center}
+    .gallery-image{display:block;width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
+    .gallery-fallback{display:none;width:48%;max-width:65px;aspect-ratio:1/2;border-radius:12px;border:2px solid #8395a1}
+    .gallery-phone.image-error .gallery-fallback{display:block}
+    .gallery-phone.image-error .gallery-image{display:none}
+    @media(max-width:600px){.color-gallery{padding:26px 4px 5px;gap:1px}}
   </style>
 </head>
 <body>
@@ -730,7 +737,9 @@
         return '<article class="product-card">'
           +'<div class="product-photo-wrap">'
           +'<span class="photo-tag">'+status+'</span>'
-          +'<img class="product-photo" src="'+p.image+'" alt="Imagen ilustrativa de '+p.model+' '+p.color+'" loading="lazy">'
+          +'<div class="color-gallery" style="--variant-count:'+variants.length+'">'
+          +variants.map(function(v){return '<div class="gallery-phone"><img class="gallery-image" src="'+v.image+'" alt="'+v.model+' '+v.color+'" loading="lazy"><span class="gallery-fallback" style="background:'+v.dot+'" aria-hidden="true"></span></div>'}).join("")
+          +'</div>'
           +'<div class="photo-fallback" aria-hidden="true"></div>'
           +'</div>'
           +'<div class="product-content">'
@@ -751,12 +760,10 @@
           +'<button class="detail-button" type="button" data-detail="'+index+'">Ver detalles <span>›</span></button>'
           +'</div></article>';
       }).join("");
-      grid.querySelectorAll(".product-photo").forEach(function(img){
-        img.addEventListener("error",function(){
-          img.closest(".product-photo-wrap").classList.add("image-error");
-          img.remove();
-        });
-        if(img.complete&&!img.naturalWidth){img.closest(".product-photo-wrap").classList.add("image-error");img.remove()}
+      grid.querySelectorAll(".gallery-image").forEach(function(img){
+        function failed(){img.closest(".gallery-phone").classList.add("image-error")}
+        img.addEventListener("error",failed);
+        if(img.complete&&!img.naturalWidth)failed();
       });
       empty.style.display=filtered.length?"none":"block";
       document.getElementById("optionCount").textContent=filtered.length+" opciones";
