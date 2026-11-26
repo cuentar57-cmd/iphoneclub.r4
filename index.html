@@ -447,6 +447,18 @@
     @media(prefers-reduced-motion:reduce){
       *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
     }
+    .product-card{display:flex;flex-direction:column}
+    .product-content{display:flex;flex-direction:column;flex:1}
+    .variant-list{display:grid;gap:5px;margin:10px 0 8px}
+    .variant-label{font-size:12px;font-weight:850;color:var(--blue)}
+    .variant-button{display:flex;align-items:center;gap:7px;width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font-size:12px;text-align:left;cursor:pointer}
+    .variant-button[aria-pressed="true"]{border-color:var(--blue);background:var(--sky-2)}
+    .variant-check{margin-left:auto;width:15px;height:15px;flex:0 0 15px;border:1px solid #c5d5e0;border-radius:50%;display:grid;place-items:center;font-size:10px}
+    .variant-button[aria-pressed="true"] .variant-check{background:var(--blue);border-color:var(--blue);color:white}
+    .variant-button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+    .product-content .price-panel{margin-top:auto}
+    .product-specs{margin-bottom:10px}
+    @media(max-width:600px){.variant-button{font-size:10px;padding:6px 5px;gap:4px}.variant-label{font-size:10px}}
   </style>
 </head>
 <body>
@@ -695,6 +707,7 @@
       if(sortSelect.value==="model") copy.sort(function(a,b){return a.model.localeCompare(b.model,"es")});
       return copy;
     }
+    const selectedVariants=new Map();
     function render(){
       let filtered=products.filter(function(p){
         return (activeFilters.state==="all"||p.state===activeFilters.state)
@@ -703,7 +716,15 @@
           &&(activeFilters.color==="all"||p.color===activeFilters.color);
       });
       filtered=sortedProducts(filtered);
-      grid.innerHTML=filtered.map(function(p){
+      const groups=new Map();
+      filtered.forEach(function(p){
+        const key=JSON.stringify([p.model,p.capacity,p.state]);
+        if(!groups.has(key))groups.set(key,[]);
+        groups.get(key).push(p);
+      });
+      grid.innerHTML=Array.from(groups.entries()).map(function(entry){
+        const [key,variants]=entry;
+        const p=variants.find(v=>products.indexOf(v)===selectedVariants.get(key))||variants[0];
         const index=products.indexOf(p);
         const status=p.state==="sealed"?"Sellado":"Disponible";
         return '<article class="product-card">'
@@ -714,8 +735,12 @@
           +'</div>'
           +'<div class="product-content">'
           +'<h3 class="product-name">'+p.model+'</h3>'
-          +'<div class="product-color"><span class="color-dot" style="background:'+p.dot+'"></span>'+p.color+'</div>'
           +'<div class="product-specs">'+p.capacity+' · Batería '+p.battery+'%</div>'
+          +'<div class="variant-list"><div class="variant-label">Elegí el color</div>'
+          +variants.map(function(v){
+            const vi=products.indexOf(v);
+            return '<button type="button" class="variant-button" data-variant="'+vi+'" aria-pressed="'+(vi===index)+'"><span class="color-dot" style="background:'+v.dot+'"></span><span>'+v.color+'</span><span class="variant-check" aria-hidden="true">'+(vi===index?'✓':'')+'</span></button>';
+          }).join("")+'</div>'
           +'<div class="price-panel">'
           +'<div class="price-caption">Precio publicado</div>'
           +'<div class="price-ars">'+p.ars+'</div>'
@@ -731,6 +756,7 @@
           img.closest(".product-photo-wrap").classList.add("image-error");
           img.remove();
         });
+        if(img.complete&&!img.naturalWidth){img.closest(".product-photo-wrap").classList.add("image-error");img.remove()}
       });
       empty.style.display=filtered.length?"none":"block";
       document.getElementById("optionCount").textContent=filtered.length+" opciones";
@@ -782,6 +808,18 @@
       openOverlay(detailOverlay);
     }
     grid.addEventListener("click",function(event){
+      const variant=event.target.closest("[data-variant]");
+      if(variant){
+        const index=Number(variant.dataset.variant);
+        const p=products[index];
+        if(p){
+          selectedVariants.set(JSON.stringify([p.model,p.capacity,p.state]),index);
+          render();
+          const next=grid.querySelector('[data-variant="'+index+'"]');
+          if(next)next.focus({preventScroll:true});
+        }
+        return;
+      }
       const button=event.target.closest("[data-detail]");
       if(button)openDetails(Number(button.getAttribute("data-detail")));
     });
